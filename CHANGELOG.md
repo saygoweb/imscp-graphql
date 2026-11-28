@@ -20,6 +20,15 @@ All notable changes to this plugin are documented here. The format follows
 
 ### Fixed
 
+- **Turning external mail off with no MX record checks the implicit MX.**
+  With no MX, senders deliver to the host's own A/AAAA records (RFC 5321
+  §5.1), so `domainUpdate` / `domainAliasUpdate` with `externalMail: false`
+  now allows the change when one of those addresses is this server, instead
+  of refusing because there is no MX. i-MSCP leaves its own MX out of the
+  zone while external mail is on, so a domain that removed its provider's MX
+  could not turn external mail off at all. It is still refused when the
+  A/AAAA records point elsewhere or the host does not resolve, and a null MX
+  is still refused.
 - **`MailAccount.host` and `DnsRecord.host` are nullable**, and null when the
   host's row is gone. Deleting a subdomain or alias leaves its mail and DNS
   rows for the engine to remove, and until it does (or for good, when it
