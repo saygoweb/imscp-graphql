@@ -168,16 +168,53 @@ class DomainServiceTest extends ServiceTestCase
         self::assertSame(array(), $this->core->logs);
     }
 
-    public function testNoMxRecordIsAConflict(): void
+    public function testNoMxRecordWithAnARecordHereIsAllowed(): void
     {
         $this->externalMailOn();
-        $this->mx->mx[$this->fixture->domainName()] = array();
+        $name = $this->fixture->domainName();
+        $this->mx->mx[$name] = array();
+        $this->mx->addresses[$name] = array(self::BASE_SERVER_PUBLIC_IP);
+
+        $this->service()->update($this->caller('customer'), $this->id(), array('externalMail' => false));
+
+        self::assertSame(array($name, $name), $this->mx->asked);
+        self::assertSame('off', $this->externalMail());
+    }
+
+    public function testNoMxRecordWithAnARecordElsewhereIsAConflict(): void
+    {
+        $this->externalMailOn();
+        $name = $this->fixture->domainName();
+        $this->mx->mx[$name] = array();
+        $this->mx->addresses[$name] = array('198.51.100.7');
 
         $e = $this->refused(ErrorCode::CONFLICT, function () {
             $this->service()->update($this->caller('customer'), $this->id(), array('externalMail' => false));
         });
 
-        self::assertStringContainsString('public DNS has no MX record for it', $e->getMessage());
+        self::assertStringContainsString(
+            'public DNS has no MX record for it, and its implicit MX, its own A/AAAA record, resolves to '
+                . '198.51.100.7, not to this server (',
+            $e->getMessage()
+        );
+        self::assertSame('on', $this->externalMail());
+    }
+
+    public function testNoMxRecordAndNoAddressIsAConflict(): void
+    {
+        $this->externalMailOn();
+        $name = $this->fixture->domainName();
+        $this->mx->mx[$name] = array();
+        $this->mx->addresses[$name] = array();
+
+        $e = $this->refused(ErrorCode::CONFLICT, function () {
+            $this->service()->update($this->caller('customer'), $this->id(), array('externalMail' => false));
+        });
+
+        self::assertStringContainsString(
+            'public DNS has no MX record for it, and no A or AAAA record either',
+            $e->getMessage()
+        );
         self::assertSame('on', $this->externalMail());
     }
 

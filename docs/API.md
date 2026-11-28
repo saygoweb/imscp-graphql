@@ -294,7 +294,7 @@ input and return shapes.
 **Virtual hosts**
 
 - `domainUpdate` — the customer's main domain: forwarding, document root, wildcard and external mail.
-  Turning `externalMail` off is `CONFLICT` unless public DNS has the domain's preferred MX resolving to this server; the message says what it found.
+  Turning `externalMail` off is `CONFLICT` unless public DNS has the domain's preferred MX resolving to this server, or, with no MX record, the domain's own A/AAAA record (the implicit MX); the message says what it found.
 - `subdomainCreate` — hangs a subdomain off a domain or domain alias.
 - `subdomainUpdate` — document root, forwarding, wildcard.
 - `subdomainDelete` — schedules the subdomain for deletion, with its FTP users, mail accounts, certificates and protected areas.

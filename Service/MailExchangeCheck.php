@@ -34,6 +34,8 @@ use iMSCP\Plugin\SGW_GraphQL\Support\ApiException;
  * BASE_SERVER_PUBLIC_IP, which named publishes for a host on a private one
  * (Servers::named::bind, isRoutableAddr()). Only the preferred MX hosts - the
  * lowest preference - are held to it; a backup MX elsewhere is allowed.
+ * With no MX record at all, the host's own A/AAAA records - the implicit MX
+ * - are held to it instead.
  */
 final class MailExchangeCheck
 {
@@ -74,22 +76,21 @@ final class MailExchangeCheck
         $shown = $this->kit->core()->toUnicode($name);
 
         try {
-            $preferred = self::preferred($this->lookup->mx($name));
-
-            if ($preferred === array()) {
-                throw self::refuse($shown, 'public DNS has no MX record for it');
-            }
-
+            $mx = $this->lookup->mx($name);
             $here = $this->boxAddresses();
 
-            foreach ($preferred as $host) {
+            if ($mx === array()) {
+                $this->requireImplicitMxHere($name, $shown, $here);
+
+                return;
+            }
+
+            foreach (self::preferred($mx) as $host) {
                 if ($host === '') {
                     throw self::refuse($shown, 'it publishes a null MX, which accepts no mail at all');
                 }
 
-                $addresses = array_values(array_unique(array_filter(
-                    array_map(array(self::class, 'normalise'), $this->lookup->addresses($host))
-                )));
+                $addresses = $this->addressesOf($host);
 
                 if ($addresses === array()) {
                     throw self::refuse($shown, sprintf('its MX host %s does not resolve in public DNS', $host));
@@ -109,6 +110,45 @@ final class MailExchangeCheck
                 $shown
             ));
         }
+    }
+
+    /**
+     * With no MX record, senders deliver to the name's own A/AAAA records,
+     * the implicit MX (RFC 5321 section 5.1). Mail already arrives here when
+     * one of them is this server. i-MSCP leaves its own MX out of the zone
+     * while external mail is on (Servers::named::bind), so a domain that
+     * drops its provider's MX lands in this case.
+     *
+     * @param string[] $here
+     * @throws ApiException CONFLICT
+     * @throws DnsLookupException
+     */
+    private function requireImplicitMxHere(string $name, string $shown, array $here): void
+    {
+        $addresses = $this->addressesOf($name);
+
+        if ($addresses === array()) {
+            throw self::refuse($shown, 'public DNS has no MX record for it, and no A or AAAA record either');
+        }
+
+        if (array_intersect($addresses, $here) === array()) {
+            throw self::refuse($shown, sprintf(
+                'public DNS has no MX record for it, and its implicit MX, its own A/AAAA record, '
+                    . 'resolves to %s, not to this server (%s)',
+                implode(', ', $addresses), implode(', ', $here)
+            ));
+        }
+    }
+
+    /**
+     * @return string[] Normalised and unique
+     * @throws DnsLookupException
+     */
+    private function addressesOf(string $host): array
+    {
+        return array_values(array_unique(array_filter(
+            array_map(array(self::class, 'normalise'), $this->lookup->addresses($host))
+        )));
     }
 
     /**
