@@ -137,7 +137,7 @@ class CustomerResolverTest extends TestCase
         self::assertSame('ada@bücher.test', $shape['contact']['email']);
     }
 
-    public function testProvisioningComesFromTheAdminStatusNotTheDomainStatus(): void
+    public function testProvisioningComesFromTheAdminStatusWhileItIsPending(): void
     {
         // A Customer is the account. Its domain has its own Provisioning, on
         // the Domain type; conflating the two would report a settled account
@@ -148,6 +148,52 @@ class CustomerResolverTest extends TestCase
 
         self::assertSame('PENDING', $shape['provisioning']['state']);
         self::assertSame('toadd', $shape['provisioning']['raw']);
+    }
+
+    public function testADomainRebuildLeavesTheAccountSettled(): void
+    {
+        $shape = CustomerResolver::shape($this->row(array(
+            'admin_status' => 'ok', 'domain_status' => 'tochange'
+        )), $this->toUnicode());
+
+        self::assertSame('OK', $shape['provisioning']['state']);
+        self::assertSame('ok', $shape['provisioning']['raw']);
+    }
+
+    /**
+     * customerSetState writes the account's state to domain_status and
+     * leaves admin_status at ok, so a disabled customer reported OK here
+     * while customerUpdate refused it as DISABLED.
+     *
+     * @dataProvider accountStates
+     */
+    public function testTheAccountsEnabledStateComesFromTheDomainStatus(string $domainStatus, string $state): void
+    {
+        $shape = CustomerResolver::shape($this->row(array(
+            'admin_status' => 'ok', 'domain_status' => $domainStatus
+        )), $this->toUnicode());
+
+        self::assertSame($state, $shape['provisioning']['state']);
+        self::assertSame($domainStatus, $shape['provisioning']['raw']);
+    }
+
+    public function accountStates(): array
+    {
+        return array(
+            'disabling' => array('todisable', 'PENDING'),
+            'disabled'  => array('disabled', 'DISABLED'),
+            'enabling'  => array('toenable', 'PENDING')
+        );
+    }
+
+    public function testTheAccountsOwnStatusWinsWhileItIsNotOk(): void
+    {
+        $shape = CustomerResolver::shape($this->row(array(
+            'admin_status' => 'tochangepwd', 'domain_status' => 'disabled'
+        )), $this->toUnicode());
+
+        self::assertSame('PENDING', $shape['provisioning']['state']);
+        self::assertSame('tochangepwd', $shape['provisioning']['raw']);
     }
 
     public function testTheWholeRowIsCarriedForTheFieldsThatNeedIt(): void

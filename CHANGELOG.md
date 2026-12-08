@@ -20,6 +20,15 @@ All notable changes to this plugin are documented here. The format follows
 
 ### Fixed
 
+- **`Customer.provisioning` reports a disabled customer as `DISABLED`.**
+  `customerSetState` writes the enabled state to `domain.domain_status` and
+  leaves `admin_status` at `ok`, but `Customer.provisioning` read
+  `admin_status` alone, so a disabled customer still read `OK` while
+  `customerUpdate` refused it as `DISABLED`. It now reports `PENDING` while
+  the customer is being disabled or enabled (`todisable`, `toenable`), then
+  `DISABLED`, and `customers(filter: { state })` agrees with it. The account's
+  own work (`toadd`, `tochangepwd`, `todelete`) still takes precedence, and a
+  rebuild of the main domain alone still leaves the customer `OK`.
 - **Turning external mail off with no MX record checks the implicit MX.**
   With no MX, senders deliver to the host's own A/AAAA records (RFC 5321
   §5.1), so `domainUpdate` / `domainAliasUpdate` with `externalMail: false`

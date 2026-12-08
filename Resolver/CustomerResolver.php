@@ -76,6 +76,23 @@ final class CustomerResolver
         JOIN domain AS d ON d.domain_admin_id = a.admin_id
     ';
 
+    /**
+     * The domain_status values that are the account's enabled/disabled state
+     * rather than a rebuild of its main vhost: what customerSetState, as the
+     * panel's own enable/disable page, writes.
+     */
+    const ACCOUNT_STATE_STATUSES = array('todisable', 'disabled', 'toenable');
+
+    /**
+     * accountStatus() in SQL, over the `a` (admin) and `d` (domain) aliases
+     * SELECT uses, so that filtering customers by state agrees with what each
+     * customer reports. A NULL admin_status makes the condition NULL, so the
+     * else branch gives NULL, which Provisioning reads as DISABLED, as
+     * accountStatus() does.
+     */
+    const ACCOUNT_STATUS_SQL = "IF(a.admin_status = 'ok' AND d.domain_status IN ('todisable', 'disabled', 'toenable'),"
+        . " d.domain_status, a.admin_status)";
+
     /** MiB to bytes. Decision D3: every BigInt in this schema is bytes. */
     const MIB = 1048576;
 
@@ -158,10 +175,8 @@ final class CustomerResolver
             // the account was created.
             'createdAt'    => TypeResolver::dateTime($row['domain_created']),
             'expiresAt'    => TypeResolver::dateTime($row['domain_expires']),
-            // The account's own status. The domain has its own Provisioning,
-            // on the Domain type.
             'provisioning' => TypeResolver::provisioning(
-                $row['admin_status'] === null ? null : (string)$row['admin_status']
+                self::accountStatus($row['admin_status'], $row['domain_status'])
             ),
             '__domainId'   => (int)$row['domain_id'],
             '__resellerId' => $row['created_by'] === null
@@ -175,6 +190,31 @@ final class CustomerResolver
     /**
      * One shaped Customer, batched.
      */
+    /**
+     * The status Customer.provisioning reports: the account's.
+     *
+     * i-MSCP keeps two statuses for a customer. admin_status is the login
+     * account's (toadd, tochangepwd, todelete). The enabled/disabled state is
+     * kept on the main domain: customerSetState, as the panel's own
+     * enable/disable page, writes todisable/toenable and then disabled/ok to
+     * domain_status and leaves admin_status at ok. Reading admin_status alone
+     * reported a disabled customer as OK, while customerUpdate and
+     * customerSetState, which read domain_status, refused it as DISABLED.
+     *
+     * So: admin_status, except that while it is ok a domain_status of
+     * todisable, disabled or toenable is reported instead. Any other
+     * domain_status (a tochange while a vhost is rebuilt, say) is the
+     * domain's own, on Domain.provisioning, and leaves the account settled.
+     */
+    public static function accountStatus(?string $adminStatus, ?string $domainStatus): ?string
+    {
+        if ($adminStatus === 'ok' && in_array($domainStatus, self::ACCOUNT_STATE_STATUSES, true)) {
+            return $domainStatus;
+        }
+
+        return $adminStatus;
+    }
+
     public function reference(int $adminId): SyncPromise
     {
         $toUnicode = $this->toUnicode;

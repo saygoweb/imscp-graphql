@@ -350,6 +350,13 @@ type Customer implements Node & Provisioned {
   features: CustomerFeatures!
   "Whether this account may use this API at all."
   apiAccess: Boolean!
+  """
+  The account's state. While the login account itself is being added,
+  changed or deleted, that work (admin.admin_status); otherwise whether the
+  account is enabled, as customerSetState leaves it: PENDING while it is
+  being disabled or enabled, then DISABLED or OK. A rebuild of the main
+  domain alone (a tochange, say) is on domain.provisioning and leaves this OK.
+  """
   provisioning: Provisioning!
 
   "Subdomains of the main domain and of every alias alike."
