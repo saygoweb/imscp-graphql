@@ -201,6 +201,40 @@ class QueryResolverTest extends IntegrationTestCase
         }
     }
 
+    public function testADisabledCustomerReportsAndFiltersAsDisabled(): void
+    {
+        // customerSetState leaves admin_status at ok and writes the state to
+        // domain_status. The customer must report DISABLED, and a state
+        // filter must agree with what each customer reports.
+        $statement = $this->db->pdo()->prepare(
+            "UPDATE domain SET domain_status = 'disabled' WHERE domain_id = ?"
+        );
+        $statement->execute(array($this->fixture->siblingDomainId()));
+
+        $byState = function (string $state): array {
+            $response = $this->execute(
+                '{ customers(filter: { state: ' . $state . ' }) { nodes { username provisioning { state } } } }'
+            );
+            self::assertArrayNotHasKey(
+                'errors', $response, json_encode($response['errors'] ?? array())
+            );
+            $states = array();
+            foreach ($response['data']['customers']['nodes'] as $node) {
+                $states[$node['username']] = $node['provisioning']['state'];
+            }
+
+            return $states;
+        };
+
+        $disabled = $byState('DISABLED');
+        self::assertSame('DISABLED', $disabled[Fixture::PREFIX . 'sibling'] ?? null);
+        self::assertArrayNotHasKey(Fixture::PREFIX . 'customer', $disabled);
+
+        $ok = $byState('OK');
+        self::assertArrayNotHasKey(Fixture::PREFIX . 'sibling', $ok);
+        self::assertSame('OK', $ok[Fixture::PREFIX . 'customer'] ?? null);
+    }
+
     public function testAnAccountWithNoResellerDoesNotNullThePageAroundIt(): void
     {
         // admin.created_by is nullable, and an account whose creator is not a

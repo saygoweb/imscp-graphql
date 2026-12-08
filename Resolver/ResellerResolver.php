@@ -353,8 +353,9 @@ final class ResellerResolver
             ) . '%';
         }
 
+        // The account's state, as Customer.provisioning reports it.
         list($stateSql, $stateBind) = ProvisioningFilter::clause(
-            'a.admin_status', $filter['state'] ?? null
+            CustomerResolver::ACCOUNT_STATUS_SQL, $filter['state'] ?? null
         );
 
         return array($sql . $stateSql, array_merge($bind, $stateBind));
