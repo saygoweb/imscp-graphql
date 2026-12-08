@@ -21,9 +21,9 @@
 return array(
     'author'      => 'Cambell Prince',
     'email'       => 'cambell.prince@gmail.com',
-    'version'     => '1.2.21',
+    'version'     => '1.2.22',
     'require_api' => '1.5.1',
-    'date'        => '2026-11-28',
+    'date'        => '2026-12-08',
     'name'        => 'SGW_GraphQL',
     'desc'        => 'A GraphQL API for i-MSCP, authenticated as the panel user.',
     'url'         => 'https://github.com/saygoweb/imscp-graphql'
