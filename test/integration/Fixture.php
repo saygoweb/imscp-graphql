@@ -395,7 +395,7 @@ final class Fixture
             'domain_name'          => $name,
             'domain_admin_id'      => $adminId,
             'domain_created'       => $now,
-            'domain_expires'       => $now + 31536000,
+            'domain_expires'       => 2145916800,   // 2038-01-01T00:00:00Z: must stay in the future, or the panel refuses the login
             'domain_last_modified' => $now,
             'domain_mailacc_limit' => 0,          // unlimited
             'domain_ftpacc_limit'  => -1,         // withheld
