@@ -1,12 +1,12 @@
 name: Test
 
 # Runs the tests on an installed i-MSCP server, booted from the CI image that
-# saygoweb/imscp publishes, and uploads the coverage to Codecov. Locally, the
+# saygoweb/serverplane publishes, and uploads the coverage to Codecov. Locally, the
 # same run is
 #
-#   ../imscp/docker/ci/plugin-test.sh --setup 'php7.4 /var/www/imscp/gui/bin/composer.phar install --no-interaction --no-progress' .. imscp-graphql -- 'sh tools/test.sh'
+#   ../serverplane/docker/ci/plugin-test.sh --setup 'php7.4 /var/www/imscp/gui/bin/composer.phar install --no-interaction --no-progress' .. imscp-graphql -- 'sh tools/test.sh'
 #
-# These are the steps of saygoweb/imscp's reusable plugin-test.yml, written out
+# These are the steps of saygoweb/serverplane's reusable plugin-test.yml, written out
 # here rather than called: a reusable workflow's job ends with its container,
 # and the coverage report it leaves behind would never reach an upload step.
 # Keep the two in step.
@@ -30,7 +30,7 @@ jobs:
     timeout-minutes: 30
 
     env:
-      IMAGE: ghcr.io/saygoweb/imscp-ci:bookworm
+      IMAGE: ghcr.io/saygoweb/serverplane-ci:trixie
       PLUGIN_DIR: plugins/${{ github.event.repository.name }}
 
     steps:
@@ -40,7 +40,7 @@ jobs:
 
       - uses: actions/checkout@v7
         with:
-          repository: saygoweb/imscp
+          repository: saygoweb/serverplane
           path: imscp
           sparse-checkout: docker/ci
 
